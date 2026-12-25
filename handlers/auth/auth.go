@@ -1,12 +1,16 @@
 package auth
 
 import (
+	"errors"
+	"strings"
 	"time"
 
 	laravelauth "go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -33,12 +37,26 @@ func (f *LoginForm) Rules() validation.Rules {
 }
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("Auth/Login", inertia.Props{})
+	return inertia.Render("Auth/Login", inertia.Props{}).
+		WithHeader("Cache-Control", "no-store")
 }
 
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[LoginForm]()
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	limit := rate.PerMinute(maxFailedAttempts)
+	throttleKey := "login:" + strings.ToLower(str.ASCII(strings.TrimSpace(form.Email))) + "|" + r.IPNetwork()
+	if _, err := rate.Attempt(r, throttleKey, limit); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On(
+				"email",
+				"Terlalu banyak percobaan login. Coba lagi dalam :seconds detik.",
+			))
+		}
+
 		return web.Fail(err)
 	}
 
@@ -83,6 +101,13 @@ func Store(r *web.Request) *web.Response {
 
 	if err := laravelauth.Login(r, user, form.Remember); err != nil {
 		return web.Fail(err)
+	}
+
+	_ = rate.Clear(r, throttleKey)
+	inertia.ClearHistory(r)
+
+	if user.MustChangePassword {
+		return web.RedirectRoute("password.change")
 	}
 
 	return laravelauth.RedirectIntendedRoute("dashboard")

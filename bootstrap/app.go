@@ -15,6 +15,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mails"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -23,6 +24,16 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Register: func(app *laravel.Registrar) error {
+			app.Mailer("smtp", mails.SMTP{
+				Host: app.Env().String("SMTP_HOST"),
+				Port: app.Env().String("SMTP_PORT"),
+				User: app.Env().String("SMTP_USER"),
+				Pass: app.Env().String("SMTP_PASS"),
+			})
+
+			return nil
+		},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -30,6 +41,18 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+				res := next(r)
+				if res.Header.Get("Referrer-Policy") == "" {
+					res.Header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+				}
+				if cfg.App.Env == "production" && res.Header.Get("Strict-Transport-Security") == "" {
+					res.Header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+				}
+
+				return res
+			}))
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -76,13 +99,15 @@ func share(r *web.Request) (inertia.Props, error) {
 
 		props["auth"] = inertia.Props{
 			"user": inertia.Props{
-				"id":          user.ID,
-				"name":        user.Name,
-				"email":       user.Email,
-				"roles":       roles,
-				"permissions": permissions,
+				"id":                   user.ID,
+				"name":                 user.Name,
+				"email":                user.Email,
+				"roles":                roles,
+				"permissions":          permissions,
+				"must_change_password": user.MustChangePassword,
 			},
 		}
+		props["unread_notifications_count"] = 0
 	}
 
 	return props, nil
