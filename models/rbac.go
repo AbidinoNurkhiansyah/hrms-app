@@ -2,6 +2,10 @@ package models
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"time"
 
 	"go.laravel.com/auth"
@@ -75,4 +79,25 @@ func RequirePermission(permission string) auth.Ability[User] {
 
 		return auth.Allow(ok)
 	}
+}
+
+func GenerateAPIClientID() (string, error) {
+	buf := make([]byte, 12)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("generate api client id: %w", err)
+	}
+
+	return "hrms_" + hex.EncodeToString(buf), nil
+}
+
+func GenerateAPIClientSecret() (plain string, hashHex string, err error) {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", "", fmt.Errorf("generate api client secret: %w", err)
+	}
+
+	plain = "hrms_sec_" + hex.EncodeToString(buf)
+	sum := sha256.Sum256([]byte(plain))
+
+	return plain, hex.EncodeToString(sum[:]), nil
 }
