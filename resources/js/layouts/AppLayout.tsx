@@ -6,7 +6,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import type { SharedProps } from '../types/auth';
 import FlashMessages from './FlashMessages';
 import Header from './Header';
-import { NAV_ITEMS } from './navigation';
+import { filterNavSections } from './navigation';
 import Sidebar from './Sidebar';
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -16,6 +16,25 @@ export default function AppLayout({ title, children }: { title: string; children
     const [logoutOpen, setLogoutOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+        try {
+            return localStorage.getItem('sidebar:collapsed') === '1';
+        } catch {
+            return false;
+        }
+    });
+
+    function toggleSidebar() {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem('sidebar:collapsed', next ? '1' : '0');
+            } catch {
+                // Ignore storage quota / private mode errors.
+            }
+            return next;
+        });
+    }
 
     function confirmLogout() {
         setLoggingOut(true);
@@ -32,25 +51,27 @@ export default function AppLayout({ title, children }: { title: string; children
     }
 
     return (
-        <div className="flex min-h-screen bg-slate-50 text-slate-900">
+        <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
             <Sidebar
                 appName={page.props.name || 'HRMS'}
                 user={user}
-                items={NAV_ITEMS.filter((item) => !item.permission || can(item.permission))}
+                sections={filterNavSections(can)}
                 url={page.url}
+                collapsed={sidebarCollapsed}
+                onToggle={toggleSidebar}
                 onChangePassword={() => setPasswordModalOpen(true)}
                 onLogout={() => setLogoutOpen(true)}
             />
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <Header title={title} user={user} unreadCount={page.props.unread_notifications_count ?? 0} />
-                <main className="flex-1 p-6">
+                <main className="min-h-0 flex-1 overflow-y-auto p-6">
                     <FlashMessages />
                     {children}
                 </main>
             </div>
 
-            <ChangePasswordModal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />
+            {passwordModalOpen && <ChangePasswordModal open onClose={() => setPasswordModalOpen(false)} />}
 
             <ConfirmDialog
                 open={logoutOpen}
