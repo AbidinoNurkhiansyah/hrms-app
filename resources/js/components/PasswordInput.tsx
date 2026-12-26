@@ -1,8 +1,12 @@
 import { useState, type InputHTMLAttributes } from 'react';
 
-type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>;
+const INVALID_CLASS = 'border-rose-400 focus:border-rose-500 focus:ring-rose-500';
 
-export default function PasswordInput({ className = '', ...props }: PasswordInputProps) {
+interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+    invalid?: boolean;
+}
+
+export default function PasswordInput({ className = '', invalid = false, ...props }: PasswordInputProps) {
     const [visible, setVisible] = useState(false);
 
     return (
@@ -10,7 +14,7 @@ export default function PasswordInput({ className = '', ...props }: PasswordInpu
             <input
                 {...props}
                 type={visible ? 'text' : 'password'}
-                className={`h-9 w-full rounded border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 ${className}`}
+                className={`h-9 w-full rounded border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 ${invalid ? INVALID_CLASS : ''} ${className}`}
             />
             <button
                 type="button"
