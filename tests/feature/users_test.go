@@ -63,6 +63,17 @@ func TestAdminCanManageUsersAndUnlock(t *testing.T) {
 		t.Fatalf("expected 2 roles, got %v", roleNames)
 	}
 
+	// Filter users by search, role, and status (verifies refactored list.go).
+	client.ActingAs(&admin).Get("/users?search=budi&role=HR&status=must_change_password").
+		AssertOK().
+		AssertInertia("Users/Index").
+		AssertProp("users.total", 1)
+
+	client.ActingAs(&admin).Get("/users?search=not-found-xyz").
+		AssertOK().
+		AssertInertia("Users/Index").
+		AssertProp("users.total", 0)
+
 	// Update user and sync roles down to 1.
 	client.ActingAs(&admin).PutJSON(fmt.Sprintf("/users/%d", created.ID), map[string]any{
 		"name":                 "Budi Updated",

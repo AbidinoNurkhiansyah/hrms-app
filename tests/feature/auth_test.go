@@ -76,6 +76,13 @@ func TestAuthRedirectsAndLoginFlow(t *testing.T) {
 
 	client.Post("/logout", nil).AssertRedirect("/login")
 	client.Get("/dashboard").AssertRedirect("/login")
+
+	// Employee gets non-management dashboard.
+	emp := makeUserWithRole(t, client, "Emp Test", "emp-dash@example.com", "secret123", models.RoleEmployee)
+	client.ActingAs(&emp).Get("/dashboard").
+		AssertOK().
+		AssertInertia("Dashboard").
+		AssertProp("isManagement", false)
 }
 
 func TestLoginLockoutAndExpiry(t *testing.T) {
@@ -198,6 +205,12 @@ func TestPasswordResetFlow(t *testing.T) {
 		"password":              {"resetpass123"},
 		"password_confirmation": {"resetpass123"},
 	}).AssertRedirect("/login")
+
+	// Reopening the used reset link renders invalid state.
+	client.Get(link.RequestURI()).
+		AssertOK().
+		AssertInertia("Auth/ResetPassword").
+		AssertProp("valid", false)
 
 	client.Post("/login", url.Values{
 		"email":    {user.Email},
