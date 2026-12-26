@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import ChangePasswordModal from '../../components/ChangePasswordModal';
+import { ChangePasswordModal } from '../../features/auth';
 import AppLayout from '../../layouts/AppLayout';
 
 interface ChangePasswordProps {

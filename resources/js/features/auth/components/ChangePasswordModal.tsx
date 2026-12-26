@@ -1,13 +1,6 @@
-import { router, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
-import type { SharedProps } from '../types/auth';
-import ConfirmDialog from './ConfirmDialog';
-import PasswordInput from './PasswordInput';
-
-function getXSRFToken(): string {
-    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
-}
+import ConfirmDialog from '../../../components/ConfirmDialog';
+import PasswordInput from '../../../components/PasswordInput';
+import { useChangePasswordForm } from '../hooks/useChangePasswordForm';
 
 interface ChangePasswordModalProps {
     open: boolean;
@@ -15,118 +8,34 @@ interface ChangePasswordModalProps {
     onClose?: () => void;
 }
 
+const LABEL_CLASS = 'mb-1 block text-xs font-medium text-slate-700';
+const VERIFIED_CLASS = 'border-emerald-400 focus:border-emerald-500 focus:ring-emerald-500';
+
 export default function ChangePasswordModal({ open, required = false, onClose }: ChangePasswordModalProps) {
-    const page = usePage<SharedProps>();
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [checkingCurrent, setCheckingCurrent] = useState(false);
-    const [currentVerified, setCurrentVerified] = useState<boolean | null>(null);
-    const lastCheckedRef = useRef('');
-
-    const form = useForm({
-        current_password: '',
-        password: '',
-        password_confirmation: '',
-    });
-
-    const pageErrors = (page.props.errors ?? {}) as Record<string, string | undefined>;
-    const currentPasswordError = form.errors.current_password ?? pageErrors.current_password;
-    const passwordError = form.errors.password ?? pageErrors.password;
-    const confirmationError = form.errors.password_confirmation ?? pageErrors.password_confirmation;
-
-    useEffect(() => {
-        if (!open || required || form.processing || confirmOpen || !onClose) return;
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') {
-                onClose?.();
-            }
-        }
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [open, required, form.processing, confirmOpen, onClose]);
+    const {
+        form,
+        errors,
+        currentCheck,
+        canDismiss,
+        confirmOpen,
+        closeConfirm,
+        changeCurrentPassword,
+        verifyCurrentPassword,
+        submit,
+        confirmSave,
+        logout,
+    } = useChangePasswordForm({ open, required, onClose });
 
     if (!open) return null;
 
-    async function verifyCurrentPassword() {
-        const value = form.data.current_password;
-        if (!value) {
-            setCurrentVerified(null);
-            lastCheckedRef.current = '';
-            return;
-        }
-        if (value === lastCheckedRef.current) return;
-
-        lastCheckedRef.current = value;
-        setCheckingCurrent(true);
-        try {
-            const res = await fetch('/password/verify', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                    'X-XSRF-TOKEN': getXSRFToken(),
-                },
-                body: JSON.stringify({ current_password: value }),
-            });
-            if (!res.ok) return;
-            const data = (await res.json()) as { valid?: boolean };
-            if (data.valid) {
-                setCurrentVerified(true);
-                form.clearErrors('current_password');
-            } else {
-                setCurrentVerified(false);
-                form.setError('current_password', 'Password saat ini tidak sesuai.');
-            }
-        } catch {
-            // Network errors will be surfaced on form submit...
-        } finally {
-            setCheckingCurrent(false);
-        }
-    }
-
-    function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        if (currentVerified === false) {
-            form.setError('current_password', 'Password saat ini tidak sesuai.');
-            return;
-        }
-
-        form.clearErrors();
-
-        if (form.data.password !== form.data.password_confirmation) {
-            form.setError('password_confirmation', 'Konfirmasi password tidak cocok dengan password baru.');
-            return;
-        }
-
-        setConfirmOpen(true);
-    }
-
-    function confirmSave() {
-        form.post('/password/change', {
-            replace: required,
-            onSuccess: () => {
-                setConfirmOpen(false);
-                form.reset();
-                onClose?.();
-            },
-            onError: () => {
-                setConfirmOpen(false);
-            },
-        });
-    }
-
-    function handleLogout() {
-        router.post('/logout');
-    }
+    const { checking, verified } = currentCheck;
 
     return (
         <>
             <div
                 className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
                 onClick={() => {
-                    if (!required && !form.processing && !confirmOpen) {
-                        onClose?.();
-                    }
+                    if (canDismiss) onClose?.();
                 }}
             >
                 <div
@@ -164,12 +73,9 @@ export default function ChangePasswordModal({ open, required = false, onClose }:
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                    <form onSubmit={submit} className="mt-5 space-y-4">
                         <div>
-                            <label
-                                htmlFor="cp_current_password"
-                                className="mb-1 block text-xs font-medium text-slate-700"
-                            >
+                            <label htmlFor="cp_current_password" className={LABEL_CLASS}>
                                 Password Saat Ini
                             </label>
                             <PasswordInput
@@ -178,36 +84,22 @@ export default function ChangePasswordModal({ open, required = false, onClose }:
                                 autoComplete="current-password"
                                 required
                                 value={form.data.current_password}
-                                onChange={(e) => {
-                                    form.setData('current_password', e.target.value);
-                                    setCurrentVerified(null);
-                                    lastCheckedRef.current = '';
-                                    if (form.errors.current_password) {
-                                        form.clearErrors('current_password');
-                                    }
-                                }}
-                                onBlur={() => {
-                                    void verifyCurrentPassword();
-                                }}
-                                className={
-                                    currentPasswordError
-                                        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500'
-                                        : currentVerified
-                                          ? 'border-emerald-400 focus:border-emerald-500 focus:ring-emerald-500'
-                                          : ''
-                                }
+                                onChange={(e) => changeCurrentPassword(e.target.value)}
+                                onBlur={() => void verifyCurrentPassword()}
+                                invalid={Boolean(errors.currentPassword)}
+                                className={!errors.currentPassword && verified ? VERIFIED_CLASS : ''}
                             />
-                            {checkingCurrent && <p className="mt-1 text-xs text-slate-400">Memeriksa password...</p>}
-                            {!checkingCurrent && currentPasswordError && (
-                                <p className="mt-1 text-xs text-rose-600">{currentPasswordError}</p>
+                            {checking && <p className="mt-1 text-xs text-slate-400">Memeriksa password...</p>}
+                            {!checking && errors.currentPassword && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.currentPassword}</p>
                             )}
-                            {!checkingCurrent && !currentPasswordError && currentVerified && (
+                            {!checking && !errors.currentPassword && verified && (
                                 <p className="mt-1 text-xs text-emerald-600">Password saat ini sesuai.</p>
                             )}
                         </div>
 
                         <div>
-                            <label htmlFor="cp_password" className="mb-1 block text-xs font-medium text-slate-700">
+                            <label htmlFor="cp_password" className={LABEL_CLASS}>
                                 Password Baru
                             </label>
                             <PasswordInput
@@ -218,18 +110,13 @@ export default function ChangePasswordModal({ open, required = false, onClose }:
                                 minLength={8}
                                 value={form.data.password}
                                 onChange={(e) => form.setData('password', e.target.value)}
-                                className={
-                                    passwordError ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500' : ''
-                                }
+                                invalid={Boolean(errors.password)}
                             />
-                            {passwordError && <p className="mt-1 text-xs text-rose-600">{passwordError}</p>}
+                            {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password}</p>}
                         </div>
 
                         <div>
-                            <label
-                                htmlFor="cp_password_confirmation"
-                                className="mb-1 block text-xs font-medium text-slate-700"
-                            >
+                            <label htmlFor="cp_password_confirmation" className={LABEL_CLASS}>
                                 Konfirmasi Password Baru
                             </label>
                             <PasswordInput
@@ -240,18 +127,16 @@ export default function ChangePasswordModal({ open, required = false, onClose }:
                                 minLength={8}
                                 value={form.data.password_confirmation}
                                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
-                                className={
-                                    confirmationError ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500' : ''
-                                }
+                                invalid={Boolean(errors.confirmation)}
                             />
-                            {confirmationError && <p className="mt-1 text-xs text-rose-600">{confirmationError}</p>}
+                            {errors.confirmation && <p className="mt-1 text-xs text-rose-600">{errors.confirmation}</p>}
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2">
                             {required ? (
                                 <button
                                     type="button"
-                                    onClick={handleLogout}
+                                    onClick={logout}
                                     className="h-9 cursor-pointer rounded border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition-colors duration-100 hover:bg-slate-100 hover:text-slate-900"
                                 >
                                     Logout
@@ -287,7 +172,7 @@ export default function ChangePasswordModal({ open, required = false, onClose }:
                 variant="primary"
                 loading={form.processing}
                 onConfirm={confirmSave}
-                onCancel={() => setConfirmOpen(false)}
+                onCancel={closeConfirm}
             />
         </>
     );
