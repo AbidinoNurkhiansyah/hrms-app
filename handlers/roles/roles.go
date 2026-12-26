@@ -29,7 +29,7 @@ type UpdateRole struct {
 }
 
 func Index(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("roles.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermRolesManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -44,7 +44,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Edit(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("roles.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermRolesManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -65,7 +65,7 @@ func Edit(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("roles.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermRolesManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -88,7 +88,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("roles.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermRolesManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -121,7 +121,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("roles.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermRolesManage)); err != nil {
 		return web.Fail(err)
 	}
 

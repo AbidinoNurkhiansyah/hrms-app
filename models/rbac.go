@@ -20,6 +20,13 @@ const (
 	RoleEmployee = "Employee"
 )
 
+const (
+	PermUsersView        = "users.view"
+	PermUsersManage      = "users.manage"
+	PermRolesManage      = "roles.manage"
+	PermAPIClientsManage = "api_clients.manage"
+)
+
 type Role struct {
 	model.Model
 
@@ -57,17 +64,6 @@ type APIClient struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	DeletedAt   *time.Time `json:"deleted_at"`
-}
-
-func RequireRole(roles ...string) auth.Ability[User] {
-	return func(ctx context.Context, user *User) error {
-		ok, err := user.HasAnyRole(ctx, roles...)
-		if err != nil {
-			return err
-		}
-
-		return auth.Allow(ok)
-	}
 }
 
 func RequirePermission(permission string) auth.Ability[User] {

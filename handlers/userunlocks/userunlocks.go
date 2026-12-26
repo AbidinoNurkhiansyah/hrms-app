@@ -10,7 +10,7 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("users.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermUsersManage)); err != nil {
 		return web.Fail(err)
 	}
 

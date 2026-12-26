@@ -24,8 +24,17 @@ func (f *ClientForm) Rules() validation.Rules {
 	)
 }
 
+// scopeList keeps the persisted JSON column an array, never null.
+func (f *ClientForm) scopeList() []string {
+	if f.Scopes == nil {
+		return []string{}
+	}
+
+	return f.Scopes
+}
+
 func Index(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("api_clients.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermAPIClientsManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -40,7 +49,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("api_clients.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermAPIClientsManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -59,19 +68,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	scopes := form.Scopes
-	if scopes == nil {
-		scopes = []string{}
-	}
-
-	currentUser := models.CurrentUser(r)
-	createdByID := currentUser.ID
+	createdByID := models.CurrentUser(r).ID
 
 	client := models.APIClient{
 		Name:        form.Name,
 		ClientID:    clientID,
 		SecretHash:  secretHash,
-		Scopes:      scopes,
+		Scopes:      form.scopeList(),
 		CreatedByID: &createdByID,
 		IsActive:    form.IsActive,
 	}
@@ -90,7 +93,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("api_clients.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermAPIClientsManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -104,13 +107,8 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	scopes := form.Scopes
-	if scopes == nil {
-		scopes = []string{}
-	}
-
 	client.Name = form.Name
-	client.Scopes = scopes
+	client.Scopes = form.scopeList()
 	client.IsActive = form.IsActive
 	if err := model.Save(r, &client); err != nil {
 		return web.Fail(err)
@@ -122,7 +120,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("api_clients.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermAPIClientsManage)); err != nil {
 		return web.Fail(err)
 	}
 

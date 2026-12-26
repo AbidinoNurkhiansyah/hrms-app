@@ -1,11 +1,6 @@
 package users
 
 import (
-	"context"
-	"slices"
-	"strings"
-	"time"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/hash"
@@ -17,12 +12,6 @@ import (
 
 	"app/models"
 )
-
-type IndexFilters struct {
-	Search string `json:"search"`
-	Role   string `json:"role"`
-	Status string `json:"status"`
-}
 
 type StoreUser struct {
 	Name               string  `json:"name"`
@@ -51,26 +40,8 @@ type UpdateUser struct {
 	MustChangePassword bool    `json:"must_change_password"`
 }
 
-type userRow struct {
-	ID                  int64      `json:"id"`
-	Name                string     `json:"name"`
-	Email               string     `json:"email"`
-	IsActive            bool       `json:"is_active"`
-	MustChangePassword  bool       `json:"must_change_password"`
-	IsLocked            bool       `json:"is_locked"`
-	FailedLoginAttempts int64      `json:"failed_login_attempts"`
-	LockedUntil         *time.Time `json:"locked_until"`
-	LastLoginAt         *time.Time `json:"last_login_at"`
-	Roles               []roleRef  `json:"roles"`
-}
-
-type roleRef struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-}
-
 func Index(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("users.view")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermUsersView)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -80,37 +51,9 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	now := date.Now(r)
-	search := strings.TrimSpace(filters.Search)
-	roleFilter := strings.TrimSpace(filters.Role)
-	statusFilter := strings.TrimSpace(filters.Status)
+	query := filters.apply(model.Query[models.User]().With("roles"), now)
 
-	q := model.Query[models.User]().With("roles")
-
-	if search != "" {
-		pattern := "%" + strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(search) + "%"
-		q = q.WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
-			return g.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
-		})
-	}
-
-	if roleFilter != "" {
-		q = q.WhereRelation("roles", "name", "=", roleFilter)
-	}
-
-	switch statusFilter {
-	case "active":
-		q = q.WhereEq("is_active", true).WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
-			return g.WhereNull("locked_until").OrWhere("locked_until", "<=", now)
-		})
-	case "inactive":
-		q = q.WhereEq("is_active", false)
-	case "locked":
-		q = q.Where("locked_until", ">", now)
-	case "must_change_password":
-		q = q.WhereEq("must_change_password", true)
-	}
-
-	paged, err := q.OrderBy("name").OrderBy("id").Paginate(r, r.Page(15))
+	paged, err := query.OrderBy("name").OrderBy("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -121,23 +64,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	rows := paged.WithQueryString().Map(func(u models.User) userRow {
-		userRoles := make([]roleRef, len(u.Roles))
-		for i, role := range u.Roles {
-			userRoles[i] = roleRef{ID: role.ID, Name: role.Name}
-		}
-
-		return userRow{
-			ID:                  u.ID,
-			Name:                u.Name,
-			Email:               u.Email,
-			IsActive:            u.IsActive,
-			MustChangePassword:  u.MustChangePassword,
-			IsLocked:            u.IsLocked(now),
-			FailedLoginAttempts: u.FailedLoginAttempts,
-			LockedUntil:         u.LockedUntil,
-			LastLoginAt:         u.LastLoginAt,
-			Roles:               userRoles,
-		}
+		return newUserRow(u, now)
 	})
 
 	return inertia.Render("Users/Index", inertia.Props{
@@ -148,7 +75,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("users.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermUsersManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -183,7 +110,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("users.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermUsersManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -242,7 +169,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("users.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermUsersManage)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -270,73 +197,4 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "User berhasil dihapus.")
 
 	return web.RedirectRoute("users.index")
-}
-
-func guardSelfAdminRole(ctx context.Context, user *models.User, nextRoleIDs []int64) *web.Response {
-	isAdmin, err := user.HasRole(ctx, models.RoleAdmin)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !isAdmin {
-		return nil
-	}
-
-	adminRole, err := model.Query[models.Role]().WhereEq("name", models.RoleAdmin).First(ctx)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if !slices.Contains(nextRoleIDs, adminRole.ID) {
-		return web.Invalid("role_ids", "Tidak dapat mencabut role admin dari akun sendiri.")
-	}
-
-	return nil
-}
-
-func guardLastActiveAdminUpdate(ctx context.Context, user *models.User, nextActive bool, nextRoleIDs []int64) *web.Response {
-	lastAdmin, err := isLastActiveAdmin(ctx, user)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !lastAdmin {
-		return nil
-	}
-
-	if !nextActive {
-		return web.Invalid("is_active", "Tidak dapat menonaktifkan akun admin aktif terakhir.")
-	}
-
-	adminRole, err := model.Query[models.Role]().WhereEq("name", models.RoleAdmin).First(ctx)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if !slices.Contains(nextRoleIDs, adminRole.ID) {
-		return web.Invalid("role_ids", "Tidak dapat mencabut role admin dari akun admin aktif terakhir.")
-	}
-
-	return nil
-}
-
-func isLastActiveAdmin(ctx context.Context, user *models.User) (bool, error) {
-	if !user.IsActive {
-		return false, nil
-	}
-
-	isAdmin, err := user.HasRole(ctx, models.RoleAdmin)
-	if err != nil || !isAdmin {
-		return false, err
-	}
-
-	count, err := model.Query[models.User]().
-		Join("user_roles", "users.id", "=", "user_roles.user_id").
-		Join("roles", "user_roles.role_id", "=", "roles.id").
-		WhereEq("roles.name", models.RoleAdmin).
-		WhereEq("users.is_active", true).
-		Count(ctx)
-	if err != nil {
-		return false, err
-	}
-
-	return count <= 1, nil
 }

@@ -22,7 +22,7 @@ func (f *SyncPermissions) Rules() validation.Rules {
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("roles.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermRolesManage)); err != nil {
 		return web.Fail(err)
 	}
 

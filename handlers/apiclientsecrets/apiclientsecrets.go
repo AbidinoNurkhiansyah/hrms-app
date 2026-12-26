@@ -10,7 +10,7 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.RequirePermission("api_clients.manage")); err != nil {
+	if err := auth.Authorize(r, models.RequirePermission(models.PermAPIClientsManage)); err != nil {
 		return web.Fail(err)
 	}
 
