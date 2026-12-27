@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"go.laravel.com/date"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -105,9 +104,20 @@ func TestAdminCanManageUsersAndUnlock(t *testing.T) {
 	// Cannot delete self.
 	client.ActingAs(&admin).Delete(fmt.Sprintf("/users/%d", admin.ID)).AssertInvalid("user")
 
-	// Can delete other user.
+	// Can soft-delete other user (hidden from index, cannot log in, row kept with deleted_at).
 	client.ActingAs(&admin).Delete(fmt.Sprintf("/users/%d", created.ID)).AssertRedirect("/users")
-	client.AssertDatabaseMissing("users", db.Values{"id": created.ID})
+	client.Refresh(&created)
+	if created.DeletedAt == nil || created.IsActive {
+		t.Fatalf("expected user to be soft-deleted and inactive, got deleted_at=%v is_active=%v", created.DeletedAt, created.IsActive)
+	}
+	client.ActingAs(&admin).Get("/users?search=budi").
+		AssertOK().
+		AssertInertia("Users/Index").
+		AssertProp("users.total", 0)
+	client.PostJSON("/login", map[string]any{
+		"email":    "budi@example.com",
+		"password": "secret123",
+	}).AssertInvalid("email")
 }
 
 func TestLastActiveAdminCannotBeDeactivatedOrDemoted(t *testing.T) {

@@ -71,6 +71,7 @@ func TestAuthRedirectsAndLoginFlow(t *testing.T) {
 
 	client.Get("/dashboard").
 		AssertOK().
+		AssertHeader("Cache-Control", "no-store").
 		AssertInertia("Dashboard").
 		AssertProp("isManagement", true)
 
