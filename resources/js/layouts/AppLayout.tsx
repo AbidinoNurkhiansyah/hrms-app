@@ -9,7 +9,15 @@ import Header from './Header';
 import { filterNavSections } from './navigation';
 import Sidebar from './Sidebar';
 
-export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
+export default function AppLayout({
+    title,
+    scrollHeader = false,
+    children,
+}: {
+    title: string;
+    scrollHeader?: boolean;
+    children: ReactNode;
+}) {
     const page = usePage<SharedProps>();
     const { user, can } = usePermissions();
 
@@ -64,11 +72,23 @@ export default function AppLayout({ title, children }: { title: string; children
             />
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <Header title={title} user={user} unreadCount={page.props.unread_notifications_count ?? 0} />
-                <main className="min-h-0 flex-1 overflow-y-auto p-6">
-                    <FlashMessages />
-                    {children}
-                </main>
+                {scrollHeader ? (
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                        <Header title={title} user={user} unreadCount={page.props.unread_notifications_count ?? 0} />
+                        <main className="p-6">
+                            <FlashMessages />
+                            {children}
+                        </main>
+                    </div>
+                ) : (
+                    <>
+                        <Header title={title} user={user} unreadCount={page.props.unread_notifications_count ?? 0} />
+                        <main className="min-h-0 flex-1 overflow-y-auto p-6">
+                            <FlashMessages />
+                            {children}
+                        </main>
+                    </>
+                )}
             </div>
 
             {passwordModalOpen && <ChangePasswordModal open onClose={() => setPasswordModalOpen(false)} />}
