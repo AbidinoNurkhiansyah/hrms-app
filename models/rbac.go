@@ -21,10 +21,23 @@ const (
 )
 
 const (
-	PermUsersView        = "users.view"
-	PermUsersManage      = "users.manage"
-	PermRolesManage      = "roles.manage"
-	PermAPIClientsManage = "api_clients.manage"
+	PermUsersView          = "users.view"
+	PermUsersManage        = "users.manage"
+	PermRolesManage        = "roles.manage"
+	PermAPIClientsManage   = "api_clients.manage"
+	PermAuditView          = "audit.view"
+	PermHolidaysManage     = "holidays.manage"
+	PermSettingsManage     = "settings.manage"
+	PermDepartmentsView    = "departments.view"
+	PermDepartmentsManage  = "departments.manage"
+	PermPositionsView      = "positions.view"
+	PermPositionsManage    = "positions.manage"
+	PermEmployeesView      = "employees.view"
+	PermEmployeesCreate    = "employees.create"
+	PermEmployeesEdit      = "employees.edit"
+	PermEmployeesDelete    = "employees.delete"
+	PermEmployeesManage    = "employees.manage"
+	PermProfileChangesAppr = "profile_changes.approve"
 )
 
 type Role struct {
