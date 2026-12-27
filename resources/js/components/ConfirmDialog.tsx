@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
     cancelLabel?: string;
     variant?: 'danger' | 'warning' | 'primary';
     loading?: boolean;
+    error?: string | null;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -26,6 +27,7 @@ export default function ConfirmDialog({
     cancelLabel = 'Batal',
     variant = 'danger',
     loading = false,
+    error = null,
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
@@ -60,6 +62,14 @@ export default function ConfirmDialog({
                     {title}
                 </h2>
                 <div className="mt-1.5 text-xs text-slate-600">{description}</div>
+                {error && (
+                    <div
+                        role="alert"
+                        className="mt-3 rounded border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs text-rose-700"
+                    >
+                        {error}
+                    </div>
+                )}
                 <div className="mt-5 flex justify-end gap-2">
                     <button
                         type="button"
