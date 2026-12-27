@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -64,6 +66,9 @@ func Store(r *web.Request) *web.Response {
 
 	account, findErr := model.Query[models.User]().WhereEq("email", form.Email).First(r)
 	if findErr == nil {
+		if account.DeletedAt != nil {
+			return web.Invalid("email", "Email atau password tidak sesuai.")
+		}
 		if !account.IsActive {
 			return web.Invalid("email", "Akun Anda tidak aktif. Hubungi administrator.")
 		}
@@ -85,6 +90,13 @@ func Store(r *web.Request) *web.Response {
 				account.LockedUntil = &until
 			}
 			_ = model.Save(r, &account)
+			if auditErr := actions.RecordAudit(r, "login_failed", "user", &account.ID, nil, map[string]any{
+				"email":           account.Email,
+				"failed_attempts": account.FailedLoginAttempts,
+				"locked":          account.LockedUntil != nil,
+			}); auditErr != nil {
+				slog.ErrorContext(r, "failed to record login_failed audit log", "error", auditErr)
+			}
 		}
 
 		return web.Invalid("email", "Email atau password tidak sesuai.")
@@ -110,7 +122,7 @@ func Store(r *web.Request) *web.Response {
 		return web.RedirectRoute("password.change")
 	}
 
-	return laravelauth.RedirectIntendedRoute("dashboard")
+	return web.RedirectRoute("dashboard")
 }
 
 func Destroy(r *web.Request) *web.Response {

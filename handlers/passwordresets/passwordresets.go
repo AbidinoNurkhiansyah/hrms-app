@@ -47,8 +47,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.SendResetLink[models.User](r, form.Email); err != nil {
+	exists, err := models.Active[models.User]().WhereEq("email", form.Email).Exists(r)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if exists {
+		if err := auth.SendResetLink[models.User](r, form.Email); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	inertia.Flash(r, "status", "Jika email terdaftar, tautan reset password telah dikirim.")
@@ -64,6 +70,9 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if user != nil && user.DeletedAt != nil {
+		user = nil
+	}
 
 	return inertia.Render("Auth/ResetPassword", inertia.Props{
 		"token": token,
@@ -76,6 +85,14 @@ func Update(r *web.Request) *web.Response {
 	form, err := r.Validate[ResetPasswordForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	exists, err := models.Active[models.User]().WhereEq("email", form.Email).Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !exists {
+		return web.Invalid("email", "Tautan reset password tidak valid atau sudah kedaluwarsa.")
 	}
 
 	user, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password)

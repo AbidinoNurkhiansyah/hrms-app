@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -55,6 +56,11 @@ func Update(r *web.Request) *web.Response {
 	user.MustChangePassword = false
 	user.PasswordChangedAt = &now
 	if err := model.Save(r, user); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "password_changed", "user", &user.ID, nil, map[string]any{
+		"email": user.Email,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

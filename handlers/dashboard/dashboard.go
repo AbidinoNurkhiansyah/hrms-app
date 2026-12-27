@@ -33,7 +33,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func loadStats(ctx context.Context) (inertia.Props, error) {
-	totalUsers, err := model.Query[models.User]().WhereEq("is_active", true).Count(ctx)
+	totalUsers, err := models.Active[models.User]().WhereEq("is_active", true).Count(ctx)
 	if err != nil {
 		return nil, err
 	}

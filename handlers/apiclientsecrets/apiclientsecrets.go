@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -26,6 +27,11 @@ func Store(r *web.Request) *web.Response {
 
 	client.SecretHash = secretHash
 	if err := model.Save(r, &client); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "secret_rotated", "api_client", &client.ID, nil, map[string]any{
+		"name": client.Name, "client_id": client.ClientID,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

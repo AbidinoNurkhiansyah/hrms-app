@@ -49,6 +49,9 @@ func Options() laravel.Options {
 				if cfg.App.Env == "production" && res.Header.Get("Strict-Transport-Security") == "" {
 					res.Header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 				}
+				if cfg.App.Env == "production" && res.Header.Get("Content-Security-Policy") == "" {
+					res.Header.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'")
+				}
 
 				return res
 			}))

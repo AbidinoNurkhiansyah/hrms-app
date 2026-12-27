@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -51,7 +52,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	now := date.Now(r)
-	query := filters.apply(model.Query[models.User]().With("roles"), now)
+	query := filters.apply(models.Active[models.User]().With("roles"), now)
 
 	paged, err := query.OrderBy("name").OrderBy("id").Paginate(r, r.Page(15))
 	if err != nil {
@@ -104,6 +105,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := actions.RecordAudit(r, "created", "user", &user.ID, nil, map[string]any{
+		"name": user.Name, "email": user.Email, "role_ids": form.RoleIDs, "is_active": user.IsActive,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	inertia.Flash(r, "toast", "User berhasil ditambahkan.")
 
 	return web.RedirectRoute("users.index")
@@ -114,7 +121,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	user, err := model.FromRoute[models.User](r)
+	user, err := models.ActiveFromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -142,6 +149,10 @@ func Update(r *web.Request) *web.Response {
 		return resp
 	}
 
+	oldValues := map[string]any{
+		"name": user.Name, "email": user.Email, "is_active": user.IsActive, "must_change_password": user.MustChangePassword,
+	}
+
 	user.Name = form.Name
 	user.Email = form.Email
 	user.IsActive = form.IsActive
@@ -163,6 +174,12 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := actions.RecordAudit(r, "updated", "user", &user.ID, oldValues, map[string]any{
+		"name": user.Name, "email": user.Email, "role_ids": form.RoleIDs, "is_active": user.IsActive, "must_change_password": user.MustChangePassword,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
 	inertia.Flash(r, "toast", "User berhasil diperbarui.")
 
 	return web.RedirectRoute("users.index")
@@ -173,7 +190,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	user, err := model.FromRoute[models.User](r)
+	user, err := models.ActiveFromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -190,7 +207,16 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Invalid("user", "Tidak dapat menghapus akun admin aktif terakhir.")
 	}
 
-	if err := model.Delete(r, &user); err != nil {
+	now := date.Now(r)
+	user.DeletedAt = &now
+	user.IsActive = false
+	if err := model.Save(r, &user); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := actions.RecordAudit(r, "deleted", "user", &user.ID, map[string]any{
+		"name": user.Name, "email": user.Email,
+	}, nil); err != nil {
 		return web.Fail(err)
 	}
 

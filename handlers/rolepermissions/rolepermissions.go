@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -37,6 +38,11 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if _, err := model.Sync(r, &role, "permissions", form.PermissionIDs); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "permissions_synced", "role", &role.ID, nil, map[string]any{
+		"name": role.Name, "permission_ids": form.PermissionIDs,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -81,6 +82,11 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &role); err != nil {
 		return web.Fail(err)
 	}
+	if err := actions.RecordAudit(r, "created", "role", &role.ID, nil, map[string]any{
+		"name": role.Name, "description": role.Description,
+	}); err != nil {
+		return web.Fail(err)
+	}
 
 	inertia.Flash(r, "toast", "Role berhasil ditambahkan.")
 
@@ -109,9 +115,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("name", "Nama role admin tidak dapat diubah.")
 	}
 
+	oldValues := map[string]any{"name": role.Name, "description": role.Description}
 	role.Name = form.Name
 	role.Description = form.Description
 	if err := model.Save(r, &role); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "updated", "role", &role.ID, oldValues, map[string]any{
+		"name": role.Name, "description": role.Description,
+	}); err != nil {
 		return web.Fail(err)
 	}
 
@@ -135,6 +147,11 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Delete(r, &role); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "deleted", "role", &role.ID, map[string]any{
+		"name": role.Name,
+	}, nil); err != nil {
 		return web.Fail(err)
 	}
 

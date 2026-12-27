@@ -78,6 +78,7 @@ func isLastActiveAdmin(ctx context.Context, user *models.User) (bool, error) {
 		Join("roles", "user_roles.role_id", "=", "roles.id").
 		WhereEq("roles.name", models.RoleAdmin).
 		WhereEq("users.is_active", true).
+		WhereNull("users.deleted_at").
 		Count(ctx)
 	if err != nil {
 		return false, err

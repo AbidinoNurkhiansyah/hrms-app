@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -81,6 +82,11 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &client); err != nil {
 		return web.Fail(err)
 	}
+	if err := actions.RecordAudit(r, "created", "api_client", &client.ID, nil, map[string]any{
+		"name": client.Name, "client_id": client.ClientID, "scopes": client.Scopes, "is_active": client.IsActive,
+	}); err != nil {
+		return web.Fail(err)
+	}
 
 	inertia.Flash(r, "toast", "API client berhasil dibuat.")
 	inertia.Flash(r, "createdSecret", map[string]string{
@@ -107,10 +113,16 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	oldValues := map[string]any{"name": client.Name, "scopes": client.Scopes, "is_active": client.IsActive}
 	client.Name = form.Name
 	client.Scopes = form.scopeList()
 	client.IsActive = form.IsActive
 	if err := model.Save(r, &client); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "updated", "api_client", &client.ID, oldValues, map[string]any{
+		"name": client.Name, "scopes": client.Scopes, "is_active": client.IsActive,
+	}); err != nil {
 		return web.Fail(err)
 	}
 
@@ -130,6 +142,11 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Delete(r, &client); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RecordAudit(r, "deleted", "api_client", &client.ID, map[string]any{
+		"name": client.Name, "client_id": client.ClientID,
+	}, nil); err != nil {
 		return web.Fail(err)
 	}
 

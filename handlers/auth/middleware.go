@@ -15,3 +15,14 @@ func (EnsurePasswordChanged) Handle(r *web.Request, next web.Next) *web.Response
 
 	return next(r)
 }
+
+type NoStore struct{}
+
+func (NoStore) Handle(r *web.Request, next web.Next) *web.Response {
+	res := next(r)
+	if res.Header.Get("Cache-Control") == "" {
+		res.Header.Set("Cache-Control", "no-store")
+	}
+
+	return res
+}
